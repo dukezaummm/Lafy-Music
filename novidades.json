@@ -1,16 +1,16 @@
 {
   "itens": [
     {
-      "id": "lafy-1-3-3",
+      "id": "lafy-1-3-4",
       "data": "13/12/2026",
-      "titulo": "Lafy Music 1.3.3",
-      "texto": "Organização interna. Suas músicas, links e ajustes são levados automaticamente ao atualizar."
+      "titulo": "Lafy Music 1.3.4",
+      "texto": "O instalador reconhece melhor o ShieldSix, mesmo instalado em outra pasta."
     }
   ],
   "atualizacao": {
-    "versao": "1.3.3",
-    "url": "https://github.com/dukezaummm/Lafy-Music/releases/download/v1.3.3/Lafy-Music.exe",
-    "sha256": "47d8bb6561826ae303e85ccd8bd3165f905c1db000bd105297f13f9cd707b262",
-    "notas": "Organização interna."
+    "versao": "1.3.4",
+    "url": "https://github.com/dukezaummm/Lafy-Music/releases/download/v1.3.4/Lafy-Music.exe",
+    "sha256": "ed8aab2b2e14b8ccb9a25303920c268f76f7a9ab37e8460dbba1545f0249964e",
+    "notas": "O instalador reconhece melhor o ShieldSix."
   }
 }
