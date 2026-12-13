@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+- O instalador reconhece melhor o ShieldSix: aceita a pasta dele, a `game` ou uma pasta acima, instalado onde for.
+- Quando não acha o ShieldSix, o aviso diz qual pasta escolher.
+
 ## 1.3.3
 - Organização interna dos arquivos; músicas, links e ajustes são levados automaticamente.
 

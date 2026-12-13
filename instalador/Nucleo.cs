@@ -1,6 +1,7 @@
 // Lafy Music - nucleo do instalador universal (C# 5, .NET Framework 4: compila com o csc.exe que ja vem no Windows).
 // Ele procura onde o VISE esta (e o VISE quem carrega o Lafy), por isso serve para Larp, Vodka, Nerr, MiniXS e outros.
 using System;
+using Microsoft.Win32;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -36,7 +37,7 @@ namespace LafyMusic
 
     public static class Nucleo
     {
-        public const string Versao = "1.3.3";
+        public const string Versao = "1.3.4";
 
         static readonly Dictionary<string, string> Exes = new Dictionary<string, string> {
             {"larp.exe","Larp"}, {"larpcity.exe","LarpCity"}, {"larpslop.exe","LARPSLOP"}, {"vesper.exe","Vesper"},
@@ -196,27 +197,92 @@ namespace LafyMusic
         }
 
         // ---------- ShieldSix: carrega mods sozinho, mas nao traz o VISE ----------
+        // A raiz do jogo e sempre <pasta do shieldsix.exe>\game, instalado onde for.
         static bool EhShieldSix(string p)
         {
-            try { return File.Exists(Path.Combine(p, "SHIELDSIX-PAYLOAD.json")) && File.Exists(Path.Combine(p, "bin", "larp.exe")); }
+            try
+            {
+                if (string.IsNullOrEmpty(p) || !File.Exists(Path.Combine(p, "bin", "larp.exe"))) return false;
+                if (File.Exists(Path.Combine(p, "SHIELDSIX-PAYLOAD.json"))) return true;
+                // copia ou build sem o registro do pacote: vale pela pasta de cima ser a do ShieldSix
+                string pai = Path.GetDirectoryName(p);
+                return Path.GetFileName(p).Equals("game", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(pai)
+                    && (File.Exists(Path.Combine(pai, "shieldsix.exe")) || TemShield(pai));
+            }
             catch { return false; }
+        }
+
+        static bool TemShield(string p)
+        {
+            return (Path.GetFileName(p) ?? "").IndexOf("shield", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        static IEnumerable<string> PastasDoLauncher()
+        {
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ShieldSix");
+            // instalado em outra pasta: o instalador anota onde
+            foreach (RegistryKey raiz in new RegistryKey[] { Registry.CurrentUser, Registry.LocalMachine })
+            {
+                string dir = null;
+                try
+                {
+                    using (RegistryKey k = raiz.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShieldSix"))
+                        if (k != null) dir = k.GetValue("InstallLocation") as string;
+                }
+                catch { }
+                if (!string.IsNullOrEmpty(dir)) yield return dir.Trim().Trim('"').TrimEnd('\\');
+            }
+            // aberto agora, de qualquer lugar
+            foreach (Process pr in Process.GetProcessesByName("shieldsix"))
+            {
+                string dir = null;
+                try { dir = Path.GetDirectoryName(pr.MainModule.FileName); } catch { }
+                if (dir != null) yield return dir;
+            }
         }
 
         public static string ShieldSixInstalado()
         {
-            string g = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ShieldSix", "game");
-            return EhShieldSix(g) ? g : null;
+            foreach (string d in PastasDoLauncher())
+            {
+                string g = Path.Combine(d, "game");
+                if (EhShieldSix(g)) return g;
+            }
+            return null;
         }
 
-        // aceita a pasta do jogo do ShieldSix, a pasta do launcher, a mods dentro dela ou uma pasta chamada ShieldSix
-        static string PastaShieldSix(string p)
+        static string ShieldSixDentro(string raiz, int prof, int limite)
         {
-            if (EhShieldSix(p)) return p;
+            Queue<KeyValuePair<string, int>> fila = new Queue<KeyValuePair<string, int>>();
+            fila.Enqueue(new KeyValuePair<string, int>(raiz, 0));
+            int visitados = 0;
+            while (fila.Count > 0)
+            {
+                KeyValuePair<string, int> par = fila.Dequeue();
+                if (EhShieldSix(par.Key)) return par.Key;
+                if (par.Value >= prof) continue;
+                if (++visitados > limite) break;
+                string[] sub;
+                try { sub = Directory.GetDirectories(par.Key); } catch { continue; }
+                foreach (string s in sub)
+                    if (!Pular.Contains(Path.GetFileName(s).ToLowerInvariant())) fila.Enqueue(new KeyValuePair<string, int>(s, par.Value + 1));
+            }
+            return null;
+        }
+
+        // aceita a pasta do jogo, a do launcher, uma de dentro (mods, bin) ou uma que tenha o ShieldSix dentro
+        static string PastaShieldSix(string p, bool procurarDentro)
+        {
             if (EhShieldSix(Path.Combine(p, "game"))) return Path.Combine(p, "game");
-            string pai = Path.GetDirectoryName(p);
-            if (!string.IsNullOrEmpty(pai) && EhShieldSix(pai)) return pai;
-            bool nome = Path.GetFileName(p).IndexOf("shield", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (nome || File.Exists(Path.Combine(p, "shieldsix.exe"))) return ShieldSixInstalado();
+            string acima = p;
+            for (int i = 0; i < 3 && !string.IsNullOrEmpty(acima); i++, acima = Path.GetDirectoryName(acima))
+                if (EhShieldSix(acima)) return acima;
+            if (procurarDentro)
+            {
+                string dentro = ShieldSixDentro(p, 3, 3000);
+                if (dentro != null) return dentro;
+            }
+            if (TemShield(p) || File.Exists(Path.Combine(p, "shieldsix.exe"))) return ShieldSixInstalado();
             return null;
         }
 
@@ -248,7 +314,8 @@ namespace LafyMusic
                 string pai = Path.GetDirectoryName(p);
                 if (!string.IsNullOrEmpty(pai) && NomeEmulador(p) != null) vise = AchaVise(pai, 2, 2000);
             }
-            string shield = PastaShieldSix(p);
+            // so procura um ShieldSix dentro quando a pasta nao e ela mesma um emulador
+            string shield = PastaShieldSix(p, vise == null && NomeEmulador(p) == null);
             if (shield != null)
             {
                 string mods = Path.Combine(shield, "mods");
@@ -259,6 +326,11 @@ namespace LafyMusic
                 return a;
             }
             a.Emulador = NomeEmulador(p, vise, vise != null ? Path.GetDirectoryName(vise) : null, Path.GetDirectoryName(p));
+            if (vise == null && TemShield(p))
+            {
+                a.Aviso = "Não achei o ShieldSix nessa pasta. Abra o ShieldSix uma vez e escolha a pasta onde está o shieldsix.exe.";
+                return a;
+            }
             if (vise == null)
             {
                 a.Aviso = "Não encontrei o VISE nessa pasta (o arquivo vise_core.dll). O Lafy precisa do VISE, que já vem no Larp. Confira se escolheu a pasta certa do emulador.";
