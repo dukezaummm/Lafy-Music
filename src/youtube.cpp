@@ -1,0 +1,668 @@
+// youtube.cpp  --  YouTube / YouTube Music playlists for the Custom station (see youtube.hpp).
+#include "youtube.hpp"
+#include "json_lite.hpp"
+#include "plex.hpp"
+
+#include <windows.h>
+#include <winhttp.h>
+
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+namespace fm {
+namespace {
+
+using json::Json;
+using json::JsonParser;
+
+LogFn g_log = nullptr;
+YtConfig g_cfg;
+std::wstring g_tools, g_cache;
+std::atomic<bool> g_ready{false};
+std::atomic<bool> g_quit{false};
+std::thread g_setup, g_cacher;
+std::mutex g_mu;
+std::condition_variable g_cv;
+std::deque<std::string> g_queue;              // songs waiting to be cached
+std::string g_downloading;                    // the song being cached right now
+// Links added while running (yt_add), read by the setup thread after the ones from youtube.txt.
+struct AddJob {
+    std::string url;
+    std::function<void(std::vector<YtTrack>, std::string)> done;
+};
+std::mutex g_add_mu;
+std::condition_variable g_add_cv;
+std::deque<AddJob> g_add;
+std::atomic<bool> g_started{false};
+
+#define L(...) do { if (g_log) g_log(__VA_ARGS__); } while (0)
+
+std::string narrow(const std::wstring& w)
+{
+    if (w.empty()) return {};
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+std::wstring widen(const std::string& s)
+{
+    if (s.empty()) return {};
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), w.data(), n);
+    return w;
+}
+
+bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+std::wstring q(const std::wstring& s) { return L"\"" + s + L"\""; }
+
+// ---- processes ------------------------------------------------------------------------------
+HANDLE open_nul()
+{
+    SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+    const HANDLE h = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                                 OPEN_EXISTING, 0, nullptr);
+    return h == INVALID_HANDLE_VALUE ? nullptr : h;
+}
+
+// Starts cmd hidden with the given standard handles (inheritable ones). Only these handles are
+// passed on, so two tools started at the same time never hold each other's pipes open. With a job,
+// the process (and what it starts) joins it before it runs.
+HANDLE start_hidden(const std::wstring& cmd, HANDLE in, HANDLE out, HANDLE err, HANDLE job = nullptr,
+                    DWORD priority = BELOW_NORMAL_PRIORITY_CLASS)
+{
+    HANDLE list[3];
+    DWORD n = 0;
+    for (HANDLE h : {in, out, err})
+        if (h && std::find(list, list + n, h) == list + n) list[n++] = h;
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    std::vector<char> mem(size);
+    auto* attrs = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(mem.data());
+    if (!InitializeProcThreadAttributeList(attrs, 1, 0, &size)) return nullptr;
+    if (n) UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, list, n * sizeof(HANDLE), nullptr, nullptr);
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = in;
+    si.StartupInfo.hStdOutput = out;
+    si.StartupInfo.hStdError = err;
+    si.lpAttributeList = attrs;
+    PROCESS_INFORMATION pi{};
+    std::wstring c = cmd;
+    const BOOL ok = CreateProcessW(nullptr, c.data(), nullptr, nullptr, n ? TRUE : FALSE,
+                                   CREATE_NO_WINDOW | priority | CREATE_SUSPENDED |
+                                       EXTENDED_STARTUPINFO_PRESENT,
+                                   nullptr, g_tools.c_str(), &si.StartupInfo, &pi);
+    DeleteProcThreadAttributeList(attrs);
+    if (!ok) return nullptr;
+    if (job) AssignProcessToJobObject(job, pi.hProcess);
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    return pi.hProcess;
+}
+
+// Starts cmd hidden with stdout on a pipe; returns the process and the pipe's read end.
+bool spawn(const std::wstring& cmd, HANDLE& proc, HANDLE& out_read)
+{
+    SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+    HANDLE rd = nullptr, wr = nullptr;
+    if (!CreatePipe(&rd, &wr, &sa, 1 << 20)) return false;
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+    HANDLE nul = open_nul();
+    const HANDLE p = start_hidden(cmd, nullptr, wr, nul);
+    CloseHandle(wr);
+    if (nul) CloseHandle(nul);
+    if (!p) { CloseHandle(rd); return false; }
+    proc = p;
+    out_read = rd;
+    return true;
+}
+
+// Runs cmd and returns its stdout (and exit code). Gives up after timeout_ms.
+bool run(const std::wstring& cmd, std::string& out, DWORD timeout_ms, DWORD* code = nullptr)
+{
+    HANDLE proc, rd;
+    out.clear();
+    if (!spawn(cmd, proc, rd)) return false;
+    const ULONGLONG t0 = GetTickCount64();
+    char buf[65536];
+    for (;;) {
+        DWORD avail = 0;
+        if (!PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr)) break;   // writer closed
+        if (avail) {
+            DWORD n = 0;
+            if (!ReadFile(rd, buf, std::min<DWORD>(avail, sizeof buf), &n, nullptr) || !n) break;
+            out.append(buf, n);
+            continue;
+        }
+        if (WaitForSingleObject(proc, 20) == WAIT_OBJECT_0) {
+            // Drain what is left.
+            DWORD n = 0;
+            while (PeekNamedPipe(rd, nullptr, 0, nullptr, &avail, nullptr) && avail &&
+                   ReadFile(rd, buf, std::min<DWORD>(avail, sizeof buf), &n, nullptr) && n)
+                out.append(buf, n);
+            break;
+        }
+        if (GetTickCount64() - t0 > timeout_ms || g_quit) { TerminateProcess(proc, 1); break; }
+    }
+    DWORD c = 1;
+    WaitForSingleObject(proc, 2000);
+    GetExitCodeProcess(proc, &c);
+    if (code) *code = c;
+    CloseHandle(rd);
+    CloseHandle(proc);
+    return true;
+}
+
+std::wstring ytdlp_cmd(const std::wstring& args)
+{
+    return q(g_tools + L"\\yt-dlp.exe") + L" --no-config --no-warnings --js-runtimes " +
+           q(L"deno:" + g_tools + L"\\deno.exe") + L" --ffmpeg-location " + q(g_tools) + L" " + args;
+}
+
+// ---- downloads ------------------------------------------------------------------------------
+bool download(const std::wstring& url, const std::wstring& file)
+{
+    URL_COMPONENTS uc{sizeof uc};
+    wchar_t host[256], path[4096];
+    uc.lpszHostName = host; uc.dwHostNameLength = 256;
+    uc.lpszUrlPath = path; uc.dwUrlPathLength = 4096;
+    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &uc)) return false;
+    HINTERNET ses = WinHttpOpen(L"LafyCustomRadio/1.2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
+    if (!ses) ses = WinHttpOpen(L"LafyCustomRadio/1.2", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    if (!ses) return false;
+    HINTERNET con = WinHttpConnect(ses, host, uc.nPort, 0);
+    HINTERNET req = con ? WinHttpOpenRequest(con, L"GET", path, nullptr, nullptr, nullptr,
+                                             uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : nullptr;
+    bool ok = false;
+    if (req && WinHttpSendRequest(req, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(req, nullptr)) {
+        DWORD status = 0, sz = sizeof status;
+        WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &status, &sz, nullptr);
+        if (status == 200) {
+            const std::wstring tmp = file + L".download";
+            if (FILE* f = _wfopen(tmp.c_str(), L"wb")) {
+                std::vector<char> buf(1 << 16);
+                unsigned long long total = 0, next_log = 20ull << 20;
+                ok = true;
+                for (;;) {
+                    DWORD got = 0;
+                    if (!WinHttpReadData(req, buf.data(), (DWORD)buf.size(), &got)) { ok = false; break; }
+                    if (!got) break;
+                    fwrite(buf.data(), 1, got, f);
+                    total += got;
+                    if (total >= next_log) { L("youtube: ... %llu MB", total >> 20); next_log += 20ull << 20; }
+                    if (g_quit) { ok = false; break; }
+                }
+                fclose(f);
+                if (ok) ok = MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+                if (!ok) DeleteFileW(tmp.c_str());
+            }
+        } else {
+            L("youtube: download failed (HTTP %lu)", status);
+        }
+    }
+    if (req) WinHttpCloseHandle(req);
+    if (con) WinHttpCloseHandle(con);
+    WinHttpCloseHandle(ses);
+    return ok;
+}
+
+bool find_file(const std::wstring& dir, const std::wstring& name, std::wstring& found, int depth = 0)
+{
+    if (depth > 4) return false;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool ok = false;
+    do {
+        const std::wstring n = fd.cFileName;
+        if (n == L"." || n == L"..") continue;
+        const std::wstring full = dir + L"\\" + n;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = find_file(full, name, found, depth + 1);
+        else if (_wcsicmp(n.c_str(), name.c_str()) == 0) { found = full; ok = true; }
+    } while (!ok && FindNextFileW(h, &fd));
+    FindClose(h);
+    return ok;
+}
+
+void remove_tree(const std::wstring& dir)
+{
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            const std::wstring n = fd.cFileName;
+            if (n == L"." || n == L"..") continue;
+            const std::wstring full = dir + L"\\" + n;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(full);
+            else DeleteFileW(full.c_str());
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    RemoveDirectoryW(dir.c_str());
+}
+
+// Downloads a zip and takes one exe out of it (Windows' own tar.exe unpacks zips).
+bool fetch_from_zip(const std::wstring& url, const std::wstring& exe, const char* what)
+{
+    const std::wstring zip = g_tools + L"\\" + exe + L".zip";
+    const std::wstring tmp = g_tools + L"\\unpack-" + exe;
+    L("youtube: downloading %s ...", what);
+    if (!download(url, zip)) { L("youtube: could not download %s", what); return false; }
+    remove_tree(tmp);
+    CreateDirectoryW(tmp.c_str(), nullptr);
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);
+    std::string out;
+    DWORD code = 1;
+    run(q(std::wstring(sys) + L"\\tar.exe") + L" -xf " + q(zip) + L" -C " + q(tmp), out, 600000, &code);
+    std::wstring found;
+    bool ok = find_file(tmp, exe, found) &&
+              MoveFileExW(found.c_str(), (g_tools + L"\\" + exe).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
+    remove_tree(tmp);
+    DeleteFileW(zip.c_str());
+    L(ok ? "youtube: %s ready" : "youtube: could not unpack %s", what);
+    return ok;
+}
+
+bool ensure_tools()
+{
+    CreateDirectoryW(g_tools.c_str(), nullptr);
+    const bool had_ytdlp = exists(g_tools + L"\\yt-dlp.exe");
+    bool ok = true;
+    if (!had_ytdlp || !exists(g_tools + L"\\deno.exe") || !exists(g_tools + L"\\ffmpeg.exe")) {
+        if (!g_cfg.auto_download) {
+            L("youtube: yt-dlp.exe, deno.exe and ffmpeg.exe are needed in %s (auto download is off)",
+              narrow(g_tools).c_str());
+            return false;
+        }
+        L("youtube: first use: downloading the tools YouTube needs (about 150 MB, once)");
+    }
+    if (!had_ytdlp) {
+        L("youtube: downloading yt-dlp ...");
+        ok &= download(L"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe", g_tools + L"\\yt-dlp.exe");
+        L(ok ? "youtube: yt-dlp ready" : "youtube: could not download yt-dlp");
+    }
+    if (ok && !exists(g_tools + L"\\deno.exe"))
+        ok &= fetch_from_zip(L"https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip",
+                             L"deno.exe", "deno");
+    if (ok && !exists(g_tools + L"\\ffmpeg.exe"))
+        ok &= fetch_from_zip(L"https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+                             L"ffmpeg.exe", "ffmpeg");
+    if (ok && had_ytdlp && g_cfg.auto_update) {
+        std::string out;
+        run(q(g_tools + L"\\yt-dlp.exe") + L" -U", out, 120000);
+        if (out.find("Updated yt-dlp") != std::string::npos) L("youtube: yt-dlp updated");
+    }
+    return ok;
+}
+
+YtTrack track_from(const Json& j)
+{
+    YtTrack t;
+    t.id = j.s("id");
+    t.title = j.s("title");
+    t.duration = j.n("duration");
+    std::string a = j.s("artist");
+    if (a.empty()) a = j.s("channel");
+    if (a.empty()) a = j.s("uploader");
+    const std::string topic = " - Topic";
+    if (a.size() > topic.size() && a.compare(a.size() - topic.size(), topic.size(), topic) == 0) a.resize(a.size() - topic.size());
+    t.artist = a;
+    // "Artist - Title" in the title of a normal upload: split it when the channel isn't the artist.
+    const size_t sep = t.title.find(" - ");
+    if (sep != std::string::npos && j.s("artist").empty() && j.s("channel").find(" - Topic") == std::string::npos) {
+        t.artist = t.title.substr(0, sep);
+        t.title = t.title.substr(sep + 3);
+    }
+    for (auto* s : {&t.title, &t.artist})
+        for (auto& c : *s)
+            if (c == '~') c = '-';
+    return t;
+}
+
+std::vector<YtTrack> list(const std::string& url, std::string* name = nullptr)
+{
+    std::vector<YtTrack> out;
+    std::string json;
+    DWORD code = 1;
+    run(ytdlp_cmd(L"--flat-playlist -J " + q(widen(url))), json, 180000, &code);
+    Json root;
+    JsonParser ps{json.data(), json.data() + json.size()};
+    if (json.empty() || !ps.value(root) || root.kind != Json::Obj) return out;
+    if (name) *name = root.s("title");
+    if (const Json* entries = root.get("entries"); entries && entries->kind == Json::Arr) {
+        for (const Json& e : entries->arr) {
+            if (e.kind != Json::Obj) continue;
+            YtTrack t = track_from(e);
+            // Skip deleted / private videos in playlists.
+            if (t.id.size() == 11 && t.title != "[Deleted video]" && t.title != "[Private video]") out.push_back(std::move(t));
+        }
+    } else {
+        YtTrack t = track_from(root);
+        if (!t.id.empty()) out.push_back(std::move(t));
+    }
+    return out;
+}
+
+// ---- disk cache -----------------------------------------------------------------------------
+void prune_cache()
+{
+    struct F { std::wstring path; unsigned long long size; FILETIME used; };
+    std::vector<F> files;
+    unsigned long long total = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((g_cache + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        const unsigned long long sz = (unsigned long long)fd.nFileSizeHigh << 32 | fd.nFileSizeLow;
+        files.push_back({g_cache + L"\\" + fd.cFileName, sz, fd.ftLastWriteTime});
+        total += sz;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    const unsigned long long limit = (unsigned long long)std::max(0, g_cfg.cache_mb) << 20;
+    std::sort(files.begin(), files.end(), [](const F& a, const F& b) { return CompareFileTime(&a.used, &b.used) < 0; });
+    for (const F& f : files) {
+        if (total <= limit) break;
+        if (DeleteFileW(f.path.c_str())) total -= f.size;
+    }
+}
+
+void cacher()
+{
+    for (;;) {
+        std::string id;
+        {
+            std::unique_lock<std::mutex> lk(g_mu);
+            g_cv.wait(lk, [] { return g_quit || !g_queue.empty(); });
+            if (g_quit) return;
+            id = g_queue.front();
+            g_queue.pop_front();
+            g_downloading = id;
+        }
+        struct Done { ~Done() { std::lock_guard<std::mutex> lk(g_mu); g_downloading.clear(); } } done;
+        std::wstring have;
+        if (yt_cached(id, have)) continue;
+        std::string out;
+        DWORD code = 1;
+        run(ytdlp_cmd(L"-f bestaudio/best --no-playlist --no-mtime -o " + q(g_cache + L"\\%(id)s.%(ext)s") + L" " +
+                      q(L"https://www.youtube.com/watch?v=" + widen(id))),
+            out, 600000, &code);
+        if (yt_cached(id, have)) prune_cache();
+    }
+}
+
+// The video id of a link to one video (watch?v=..., youtu.be/..., /shorts/...); empty for a playlist.
+std::string single_video_id(const std::string& url)
+{
+    if (url.find("list=") != std::string::npos) return {};
+    size_t at = std::string::npos;
+    for (const char* k : {"?v=", "&v=", "youtu.be/", "/shorts/"})
+        if (const size_t p = url.find(k); p != std::string::npos) { at = p + strlen(k); break; }
+    if (at == std::string::npos || at + 11 > url.size()) return {};
+    const std::string id = url.substr(at, 11);
+    for (char c : id)
+        if (!isalnum((unsigned char)c) && c != '-' && c != '_') return {};
+    return id;
+}
+
+void setup(std::vector<std::string> urls, std::function<void(int, std::vector<YtTrack>)> on_list)
+{
+    const bool tools = ensure_tools();
+    if (!tools) {
+        L("youtube: the tools aren't available, so the YouTube playlists can't play (see the lines above)");
+        for (size_t i = 0; i < urls.size(); ++i) on_list((int)i, {});
+    } else {
+        g_ready = true;
+        if (g_cfg.cache_mb > 0) g_cacher = std::thread(cacher);
+        for (size_t i = 0; i < urls.size() && !g_quit; ++i) {
+            L("youtube: reading %s", urls[i].c_str());
+            auto tracks = list(urls[i]);
+            L("youtube: %zu song(s) in %s", tracks.size(), urls[i].c_str());
+            on_list((int)i, std::move(tracks));
+        }
+    }
+    // Then the links added while the game runs.
+    for (;;) {
+        AddJob job;
+        {
+            std::unique_lock<std::mutex> lk(g_add_mu);
+            g_add_cv.wait(lk, [] { return g_quit || !g_add.empty(); });
+            if (g_quit) return;
+            job = std::move(g_add.front());
+            g_add.pop_front();
+        }
+        std::string name;
+        std::vector<YtTrack> tracks;
+        if (tools) {
+            // A link to one video: start downloading it now, while the link is read (YouTube makes every
+            // download wait a few seconds first), so it's ready sooner when you switch to it.
+            if (const std::string id = single_video_id(job.url); !id.empty()) yt_prefetch({id});
+            L("youtube: reading added link %s", job.url.c_str());
+            tracks = list(job.url, &name);
+            L("youtube: %zu song(s) in %s", tracks.size(), job.url.c_str());
+        }
+        job.done(std::move(tracks), std::move(name));
+    }
+}
+
+} // namespace
+
+void yt_start(LogFn log, const YtConfig& cfg, std::vector<std::string> urls,
+              std::function<void(int, std::vector<YtTrack>)> on_list)
+{
+    g_log = log;
+    g_cfg = cfg;
+    g_tools = cfg.dir + L"\\tools";
+    g_cache = cfg.dir + L"\\cache";
+    CreateDirectoryW(g_cache.c_str(), nullptr);
+    g_quit = false;
+    g_started = true;
+    g_setup = std::thread(setup, std::move(urls), std::move(on_list));
+}
+
+bool yt_started() { return g_started; }
+
+void yt_add(const std::string& url, std::function<void(std::vector<YtTrack>, std::string)> done)
+{
+    {
+        std::lock_guard<std::mutex> lk(g_add_mu);
+        g_add.push_back({url, std::move(done)});
+    }
+    g_add_cv.notify_all();
+}
+
+void yt_stop()
+{
+    g_quit = true;
+    g_cv.notify_all();
+    {
+        std::lock_guard<std::mutex> lk(g_add_mu);   // wake the setup thread waiting for added links
+    }
+    g_add_cv.notify_all();
+    if (g_setup.joinable()) g_setup.join();
+    if (g_cacher.joinable()) g_cacher.join();
+}
+
+bool yt_tools_ready() { return g_ready; }
+
+bool yt_cached(const std::string& id, std::wstring& path)
+{
+    if (plex_track(id)) return plex_cached(id, path);
+    if (id.empty() || g_cache.empty()) return false;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((g_cache + L"\\" + widen(id) + L".*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool ok = false;
+    do {
+        const std::wstring n = fd.cFileName;
+        const size_t dot = n.find_last_of(L'.');
+        const std::wstring ext = dot == std::wstring::npos ? L"" : n.substr(dot);
+        if (ext == L".part" || ext == L".ytdl" || ext == L".temp" || n.find(L".part-") != std::wstring::npos) continue;
+        if (fd.nFileSizeLow == 0 && fd.nFileSizeHigh == 0) continue;
+        path = g_cache + L"\\" + n;
+        ok = true;
+    } while (!ok && FindNextFileW(h, &fd));
+    FindClose(h);
+    return ok;
+}
+
+bool yt_downloading(const std::string& id)
+{
+    if (plex_track(id)) return plex_downloading(id);
+    if (id.empty() || g_cfg.cache_mb <= 0 || !g_ready) return false;
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_downloading == id || std::find(g_queue.begin(), g_queue.end(), id) != g_queue.end();
+}
+
+void yt_prefetch(const std::vector<std::string>& ids)
+{
+    std::vector<std::string> plex;
+    for (const auto& id : ids)
+        if (plex_track(id)) plex.push_back(id);
+    if (!plex.empty()) { plex_prefetch(plex); if (plex.size() == ids.size()) return; }
+    if (g_cfg.cache_mb <= 0 || !g_ready) return;
+    std::lock_guard<std::mutex> lk(g_mu);
+    for (const auto& id : ids)
+        if (!id.empty() && !plex_track(id) && std::find(g_queue.begin(), g_queue.end(), id) == g_queue.end()) g_queue.push_back(id);
+    while (g_queue.size() > 4) g_queue.pop_front();
+    g_cv.notify_all();
+}
+
+bool PcmProcess::start(const std::string& input, double start_seconds, bool is_page, bool background)
+{
+    stop();
+    // A job ends yt-dlp, ffmpeg and anything they started together when the song stops.
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION li{};
+        li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li);
+    }
+    SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+    HANDLE out_rd = nullptr, out_wr = nullptr, in_rd = nullptr, in_wr = nullptr;
+    HANDLE nul = open_nul();
+    auto cleanup = [&] {
+        for (HANDLE h : {out_wr, in_rd, in_wr, nul})
+            if (h) CloseHandle(h);
+    };
+    if (!CreatePipe(&out_rd, &out_wr, &sa, 1 << 20)) { cleanup(); if (job) CloseHandle(job); return false; }
+    SetHandleInformation(out_rd, HANDLE_FLAG_INHERIT, 0);
+
+    std::wstring cmd = q(g_tools + L"\\ffmpeg.exe") + L" -hide_banner -loglevel error -nostdin";
+    if (start_seconds > 0.05) {
+        wchar_t ss[32];
+        swprintf(ss, 32, L" -ss %.3f", start_seconds);
+        cmd += ss;
+    }
+    if (is_page) {
+        // yt-dlp downloads the song (the way YouTube accepts) and writes it into ffmpeg.
+        if (!CreatePipe(&in_rd, &in_wr, &sa, 1 << 20) ||
+            !start_hidden(ytdlp_cmd(L"-q -f bestaudio/best --no-playlist -o - " + q(widen(input))), nul, in_wr, nul, job)) {
+            cleanup();
+            CloseHandle(out_rd);
+            if (job) CloseHandle(job);
+            return false;
+        }
+        cmd += L" -i pipe:0";
+    } else {
+        cmd += L" -i " + q(widen(input));
+    }
+    cmd += L" -vn -f s16le -ac 2 -ar 48000 pipe:1";
+    const HANDLE ff = start_hidden(cmd, is_page ? in_rd : nul, out_wr, nul, job,
+                                   background ? IDLE_PRIORITY_CLASS : BELOW_NORMAL_PRIORITY_CLASS);
+    cleanup();
+    if (!ff) {
+        if (job) { TerminateJobObject(job, 1); CloseHandle(job); }
+        CloseHandle(out_rd);
+        return false;
+    }
+    job_ = job;
+    proc_ = ff;
+    pipe_ = out_rd;
+    started_ms_ = GetTickCount64();
+    has_sound_ = false;
+    return true;
+}
+
+bool PcmProcess::ready()
+{
+    if (!pipe_ || has_sound_) return true;
+    DWORD avail = 0;
+    if (!PeekNamedPipe((HANDLE)pipe_, nullptr, 0, nullptr, &avail, nullptr) || avail ||
+        WaitForSingleObject((HANDLE)proc_, 0) == WAIT_OBJECT_0) {
+        has_sound_ = true;   // sound, or it ended (read() says so)
+        return true;
+    }
+    if (GetTickCount64() - started_ms_ > 60000) {
+        L("youtube: no sound after a minute, giving up on this song");
+        stop();
+        return true;
+    }
+    return false;
+}
+
+bool PcmProcess::discard(uint64_t& frames)
+{
+    if (!pipe_) { frames = 0; return false; }
+    char buf[65536];
+    while (frames) {
+        DWORD avail = 0;
+        if (!PeekNamedPipe((HANDLE)pipe_, nullptr, 0, nullptr, &avail, nullptr)) { frames = 0; return false; }
+        if (avail < 4) return true;   // nothing more yet
+        DWORD want = (DWORD)std::min<uint64_t>(std::min<uint64_t>(avail, sizeof buf), frames * 4);
+        want -= want % 4;
+        DWORD n = 0;
+        if (!ReadFile((HANDLE)pipe_, buf, want, &n, nullptr) || !n) { frames = 0; return false; }
+        // Keep whole frames: finish a partly read one.
+        while (n % 4) {
+            DWORD got = 0;
+            if (!ReadFile((HANDLE)pipe_, buf + n, 4 - n % 4, &got, nullptr) || !got) { frames = 0; return false; }
+            n += got;
+        }
+        has_sound_ = true;
+        frames -= std::min<uint64_t>(frames, n / 4);
+    }
+    return true;
+}
+
+size_t PcmProcess::read(int16_t* out, size_t frames)
+{
+    if (!pipe_) return 0;
+    char* p = reinterpret_cast<char*>(out);
+    size_t want = frames * 4, got = 0;
+    while (got < want) {
+        DWORD n = 0;
+        if (!ReadFile((HANDLE)pipe_, p + got, (DWORD)(want - got), &n, nullptr) || n == 0) break;
+        got += n;
+    }
+    return got / 4;
+}
+
+void PcmProcess::stop()
+{
+    if (job_) TerminateJobObject((HANDLE)job_, 0);
+    if (proc_) {
+        TerminateProcess((HANDLE)proc_, 0);
+        WaitForSingleObject((HANDLE)proc_, 2000);
+        CloseHandle((HANDLE)proc_);
+        proc_ = nullptr;
+    }
+    if (job_) { CloseHandle((HANDLE)job_); job_ = nullptr; }
+    if (pipe_) { CloseHandle((HANDLE)pipe_); pipe_ = nullptr; }
+}
+
+} // namespace fm

@@ -1,0 +1,16 @@
+{
+  "itens": [
+    {
+      "id": "lafy-1-3-3",
+      "data": "13/12/2026",
+      "titulo": "Lafy Music 1.3.3",
+      "texto": "Organização interna. Suas músicas, links e ajustes são levados automaticamente ao atualizar."
+    }
+  ],
+  "atualizacao": {
+    "versao": "1.3.3",
+    "url": "https://github.com/dukezaummm/Lafy-Music/releases/download/v1.3.3/Lafy-Music.exe",
+    "sha256": "47d8bb6561826ae303e85ccd8bd3165f905c1db000bd105297f13f9cd707b262",
+    "notas": "Organização interna."
+  }
+}

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lafy Music</title><link rel="icon" href="/lafy.png">
+<style>
+:root{--bg:#0d0f16;--card:#141722;--card2:#1a1e2c;--linha:rgba(255,255,255,.09);--txt:#edeff7;--mut:#9ea3b5;--ac:#2f80ff;--ok:#21c55d;--av:#f5bf42;--ruim:#f87171}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(1100px 560px at 12% -6%,#14265a 0%,transparent 70%),radial-gradient(800px 500px at 100% 110%,#10264f 0%,transparent 70%),var(--bg);color:var(--txt);font:15px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh;padding-bottom:84px}
+.topo{display:flex;align-items:center;gap:14px;padding:14px 28px;border-bottom:1px solid var(--linha);background:rgba(13,15,22,.88);position:sticky;top:0;z-index:5;backdrop-filter:blur(10px)}
+.topo img{width:40px;height:40px;border-radius:50%;box-shadow:0 0 0 2px rgba(47,128,255,.45)}
+.topo h1{font-size:20px;font-weight:700}.topo h1 small{color:var(--mut);font-weight:400;font-size:13px;margin-left:8px}.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--linha);font-size:13px;color:var(--mut);max-width:420px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chip.av{color:var(--av);border-color:rgba(245,191,66,.4);background:rgba(245,191,66,.08)}
+.btn{background:var(--card2);border:1px solid var(--linha);color:var(--txt);padding:10px 18px;border-radius:11px;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{border-color:rgba(255,255,255,.25)}.btn.p{background:var(--ac);border-color:var(--ac)}.btn.p:hover{filter:brightness(1.1)}.btn.r{color:var(--ruim)}.btn.s{padding:6px 11px;font-size:13px}.btn.g{padding:13px 28px;font-size:16px}.btn:disabled{opacity:.45;cursor:default;filter:none}
+main{padding:22px 28px}
+h2{font-size:23px;margin-bottom:4px}.sub{color:var(--mut);margin-bottom:16px}
+input[type=text],input[type=url],textarea{background:var(--card2);border:1px solid var(--linha);color:var(--txt);padding:10px 12px;border-radius:10px;font:inherit;width:100%}
+input:focus,textarea:focus{outline:none;border-color:var(--ac)}textarea{min-height:100px;resize:vertical}
+/* ---------- onboarding ---------- */
+.onb{max-width:780px;margin:18px auto 0}
+.etapas{display:flex;align-items:center;margin:6px 4px 24px}
+.etapas .e{display:flex;align-items:center;gap:9px;color:var(--mut);font-size:13.5px;font-weight:600;white-space:nowrap}
+.etapas .e b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1px solid var(--linha);font-size:13px;flex:none}
+.etapas .e.on{color:var(--txt)}.etapas .e.on b{background:var(--ac);border-color:var(--ac);color:#fff;box-shadow:0 0 0 4px rgba(47,128,255,.2)}
+.etapas .e.ok b{background:var(--ok);border-color:var(--ok);color:#fff}.etapas .e.ok{color:var(--txt)}
+.etapas .l{flex:1;height:2px;background:var(--linha);margin:0 10px;min-width:14px}.etapas .l.ok{background:var(--ok)}
+.cartao{background:var(--card);border:1px solid var(--linha);border-radius:22px;padding:30px 32px;box-shadow:0 30px 80px -30px rgba(0,0,0,.7)}
+.cartao h2{font-size:26px;margin-bottom:6px}.cartao .sub{font-size:15.5px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:24px;gap:12px}
+.boas{text-align:center;padding:14px 0 4px}.boas img{width:104px;height:104px;border-radius:50%;box-shadow:0 0 0 3px rgba(47,128,255,.5),0 0 60px rgba(47,128,255,.45);margin-bottom:18px}
+.boas h2{font-size:32px}.boas .sub{max-width:520px;margin:6px auto 22px}
+.vantagens{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0 8px;text-align:left}
+.vantagens div{background:var(--card2);border:1px solid var(--linha);border-radius:14px;padding:14px}.vantagens b{display:block;margin-bottom:3px}.vantagens span{color:var(--mut);font-size:13.5px}
+.aviso-jogo{background:rgba(245,191,66,.09);border:1px solid rgba(245,191,66,.4);color:#ffe4a0;border-radius:12px;padding:11px 14px;margin-top:16px;font-size:14px}
+.linhacampo{display:flex;gap:10px;margin:14px 0}
+.estado{border-radius:14px;padding:14px 16px;background:var(--card2);border:1px solid var(--linha);font-size:14.5px;line-height:1.7}
+.estado.ok{border-color:rgba(33,197,93,.45)}.estado.av{border-color:rgba(245,191,66,.5)}.estado.ruim{border-color:rgba(248,113,113,.5)}
+.gira{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--ac);border-radius:50%;animation:gira .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes gira{to{transform:rotate(360deg)}}
+.achados{margin-top:12px;display:flex;flex-direction:column;gap:7px}.achados label{display:flex;gap:10px;padding:10px 13px;border:1px solid var(--linha);border-radius:11px;cursor:pointer;background:var(--card2);font-size:14px;word-break:break-all}.achados label:has(input:checked){border-color:var(--ac);background:rgba(47,128,255,.1)}.achados input{accent-color:var(--ac)}
+.resumo{display:flex;flex-direction:column;gap:10px;margin:16px 0}.resumo div{display:flex;gap:14px;background:var(--card2);border:1px solid var(--linha);border-radius:13px;padding:12px 15px}.resumo b{min-width:132px;color:var(--mut);font-weight:600}.resumo span{word-break:break-all}
+details{margin-top:14px;border:1px solid var(--linha);border-radius:13px;padding:11px 15px;background:var(--card2)}summary{cursor:pointer;font-weight:600}
+.opts label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.opts input{accent-color:var(--ac);width:17px;height:17px;margin-top:3px}.opts small{display:block;color:var(--mut)}
+.barraProg{height:8px;border-radius:8px;background:var(--card2);overflow:hidden;margin:20px 0 12px}.barraProg i{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--ac),#7db1ff);border-radius:8px;animation:corre 1.2s ease-in-out infinite}@keyframes corre{0%{margin-left:-40%}100%{margin-left:100%}}
+.feito{text-align:center}.feito .grande{width:84px;height:84px;border-radius:50%;background:rgba(33,197,93,.15);border:2px solid var(--ok);display:grid;place-items:center;margin:4px auto 16px;font-size:42px;color:var(--ok)}
+.passos3{display:flex;flex-direction:column;gap:10px;text-align:left;margin:20px 0}.passos3 div{display:flex;gap:14px;align-items:center;background:var(--card2);border:1px solid var(--linha);border-radius:13px;padding:12px 15px}.passos3 i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--ac);display:grid;place-items:center;font-weight:700;flex:none}
+.logfeito{background:#0a0c12;border:1px solid var(--linha);border-radius:12px;padding:12px 15px;text-align:left;font-size:13.5px;color:var(--mut);margin-top:6px}.logfeito div::before{content:"✔  ";color:var(--ok)}
+.erroinst{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.5);color:#ffc9c9;border-radius:12px;padding:12px 15px;margin-top:14px}
+/* ---------- app (ja instalado): menu lateral + telas ---------- */
+.app{display:grid;grid-template-columns:220px 1fr;gap:28px;max-width:1180px;margin:0 auto}
+.lado{position:sticky;top:84px;align-self:start;display:flex;flex-direction:column;gap:6px}
+.lado button{display:flex;align-items:center;gap:12px;background:none;border:1px solid transparent;color:var(--mut);font:inherit;font-weight:600;padding:11px 14px;border-radius:12px;cursor:pointer;text-align:left}
+.lado button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.lado button:hover{color:var(--txt);background:rgba(255,255,255,.04)}.lado button.on{background:var(--card);border-color:var(--linha);color:var(--txt);box-shadow:inset 3px 0 0 var(--ac)}
+.lado .div{height:1px;background:var(--linha);margin:8px 6px}
+.lado .dot{margin-left:auto;width:9px;height:9px;border-radius:50%;background:#ff4d6d;display:none}
+.conteudo{min-width:0}
+/* ---------- fontes ---------- */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.tile{position:relative;background:var(--card2);border:2px solid var(--linha);border-radius:18px;padding:18px 12px 14px;text-align:center;cursor:pointer;transition:.15s}
+.tile:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.22)}
+.tile.on{border-color:var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,var(--card2)),var(--card2));box-shadow:0 0 0 1px var(--c),0 14px 40px -16px var(--c)}
+.tile svg.ic{width:64px;height:64px;display:block;margin:0 auto 10px}
+.tile b{display:block;font-size:16px}.tile small{display:block;color:var(--mut);font-size:12.5px;min-height:18px;margin-top:2px}
+.tile .prim{position:absolute;top:8px;left:8px;font-size:11px;font-weight:700;background:var(--c);color:#fff;border-radius:999px;padding:2px 8px;display:none}.tile.prim .prim{display:block}
+.tile .sw{position:absolute;top:10px;right:10px}
+.sw{position:relative;width:40px;height:22px;display:inline-block}.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:#2a2e3f;border-radius:22px;transition:.2s;cursor:pointer}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:var(--ac)}.sw input:checked+i::after{transform:translateX(18px)}
+.painel{background:var(--card2);border:1px solid var(--linha);border-radius:16px;padding:18px}
+.painel h4{font-size:16px;margin-bottom:6px}.painel p{color:var(--mut);font-size:14px}
+.dica{background:rgba(47,128,255,.09);border:1px solid rgba(47,128,255,.3);border-radius:12px;padding:12px 14px;color:#cfe0ff;margin-top:12px;font-size:14px}
+.add{display:grid;grid-template-columns:200px 1fr auto auto;gap:8px;margin:12px 0 8px}
+.lista{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.lk{display:grid;grid-template-columns:auto 44px 170px 1fr auto auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:8px 10px}
+.lk.off{opacity:.55}.lk.pri{border-color:var(--ac)}
+.lk .ord{display:flex;flex-direction:column}.lk .ord button{background:none;border:none;color:var(--mut);cursor:pointer;font-size:11px;line-height:1;padding:2px 5px}.lk .ord button:hover{color:#fff}
+.estrela{background:none;border:1px solid var(--linha);color:var(--mut);border-radius:8px;cursor:pointer;padding:4px 8px;font-size:12px;white-space:nowrap}.estrela.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.vazio{padding:22px;text-align:center;color:var(--mut);border:1px dashed var(--linha);border-radius:12px;margin-top:10px}
+.musicas{columns:2;column-gap:20px;margin-top:10px}.musicas div{break-inside:avoid;padding:6px 0;border-bottom:1px solid var(--linha);display:flex;justify-content:space-between;gap:10px;font-size:14px}.musicas span{color:var(--mut);white-space:nowrap}
+.heroNov{position:relative;overflow:hidden;border-radius:22px;border:1px solid rgba(0,211,243,.35);padding:38px 34px;margin-bottom:18px;background:radial-gradient(700px 300px at 85% -10%,rgba(98,56,190,.45),transparent 70%),radial-gradient(600px 300px at 0% 110%,rgba(0,90,160,.4),transparent 70%),#0b0c12}
+.heroNov .sh svg{width:74px;height:74px;margin-bottom:14px;display:block}.heroNov .tagc{display:inline-block;font-size:12px;letter-spacing:3px;font-weight:700;color:#00d3f3;border:1px solid rgba(0,211,243,.4);border-radius:999px;padding:4px 12px;margin-bottom:12px}
+.heroNov h1{font-size:44px;line-height:1.05;margin-bottom:12px}.heroNov p{color:#c4c9d8;font-size:17px;max-width:640px}
+.listaNov{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:22px}.listaNov div{background:rgba(255,255,255,.05);border:1px solid var(--linha);border-radius:14px;padding:14px 16px}.listaNov b{display:block;margin-bottom:2px}.listaNov span{color:var(--mut);font-size:14px}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(90deg,rgba(0,211,243,.14),rgba(98,56,190,.18));border:1px solid rgba(0,211,243,.4);border-radius:14px;padding:14px 18px;margin-bottom:14px}.banner b{display:block}.banner span{color:#c4c9d8;font-size:14px}.btnLaunch{display:inline-block;margin-top:18px;text-decoration:none}.btnLaunch.off{opacity:.35;pointer-events:none;cursor:not-allowed;filter:grayscale(.6)}.notaLaunch{display:block;margin-top:10px;color:var(--mut);font-size:14px}
+.itemNov{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:16px 18px;margin-bottom:12px}.itemNov small{color:var(--mut)}.itemNov h4{margin:3px 0 4px;font-size:17px}.itemNov p{color:#c4c9d8;font-size:14.5px}
+.campo{margin-bottom:16px}.campo label{display:block;font-weight:600;margin-bottom:5px}.bloco{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:20px;margin-bottom:16px}
+.barra{position:fixed;left:0;right:0;bottom:0;background:rgba(20,23,34,.96);border-top:1px solid var(--linha);padding:13px 28px;display:none;align-items:center;gap:12px;z-index:6;backdrop-filter:blur(10px)}
+.barra.on{display:flex}.barra b{flex:1}
+#aviso{position:fixed;right:24px;top:84px;background:var(--card2);border:1px solid var(--linha);border-radius:12px;padding:12px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;z-index:9;max-width:400px}
+#aviso.on{display:block}#aviso.ruim{border-color:var(--ruim)}#aviso.ok{border-color:var(--ok)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.lado{position:static;flex-direction:row;flex-wrap:wrap}.tiles{grid-template-columns:repeat(2,1fr)}.add{grid-template-columns:1fr}.lk{grid-template-columns:auto 1fr auto auto}.lk .n,.lk .t{grid-column:1/-1}.musicas{columns:1}.vantagens{grid-template-columns:1fr}.etapas .e span{display:none}}
+</style></head><body>
+<div class="topo"><img src="/lafy.png" alt=""><h1>Lafy Music<small id="ver"></small></h1><div class="sp"></div>
+ <span class="chip av" id="jogo" style="display:none">Jogo aberto</span><span class="chip" id="chipEmu" style="display:none"></span><button class="btn s" id="bSair">Fechar</button></div>
+<div id="aviso"></div>
+<main id="raiz"></main>
+<div class="barra" id="barra"><b>Você tem alterações que ainda não foram salvas.</b><button class="btn" id="descarta">Descartar</button><button class="btn p" id="salva">Salvar</button></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <linearGradient id="gAp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FA5C74"/><stop offset="1" stop-color="#FA233B"/></linearGradient>
+ <linearGradient id="gPa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa3ff"/><stop offset="1" stop-color="#2f6bff"/></linearGradient></defs></svg>
+
+<script>
+const T=new URLSearchParams(location.search).get('t')||sessionStorage.getItem('t')||'';if(T)sessionStorage.setItem('t',T);
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SH='<svg viewBox="0 0 64 64"><clipPath id="sl"><rect x="0" y="0" width="32" height="64"/></clipPath><path d="M32 6 L52 13 V30 C52 44 43.5 53.5 32 58 C20.5 53.5 12 44 12 30 V13 Z" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/><path d="M32 6 L52 13 V30 C52 44 43.5 53.5 32 58 C20.5 53.5 12 44 12 30 V13 Z" fill="#fff" clip-path="url(#sl)"/></svg>';
+const ICONES={
+ youtube:'<svg class="ic" viewBox="0 0 64 64"><rect x="3" y="12" width="58" height="40" rx="12" fill="#FF0033"/><path d="M26 22l16 10-16 10z" fill="#fff"/></svg>',
+ spotify:'<svg class="ic" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#1DB954"/><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M15 24Q32 17 50 26" stroke-width="5"/><path d="M17 34Q32 28 47 35" stroke-width="4.2"/><path d="M19 43Q32 38 44 44" stroke-width="3.4"/></g></svg>',
+ apple:'<svg class="ic" viewBox="0 0 64 64"><rect x="3" y="3" width="58" height="58" rx="15" fill="url(#gAp)"/><g fill="#fff"><circle cx="24" cy="43" r="6"/><circle cx="41" cy="39" r="6"/><path d="M28.5 43V22l17-4v21h-4.5V25.5l-8 1.9V43z"/></g></svg>',
+ local:'<svg class="ic" viewBox="0 0 64 64"><path d="M6 17a5 5 0 015-5h13l6 7h23a5 5 0 015 5v26a5 5 0 01-5 5H11a5 5 0 01-5-5z" fill="url(#gPa)"/><g fill="#fff"><circle cx="26" cy="41" r="4.5"/><circle cx="38" cy="38" r="4.5"/><path d="M29 41V29l12-3v12h-3V29.5l-6 1.5V41z"/></g></svg>'};
+const MENU=[['fontes','Fontes','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],['links','Links do YouTube','<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>'],['musicas','Minhas músicas','<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'],['atalhos','Atalhos','<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>'],['novidades','Novidades','<path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 01-3.4 0"/>'],['ajustes','Ajustes','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>']];
+const FONTES=[['youtube','YouTube','#ff0033'],['spotify','Spotify','#1db954'],['apple','Apple Music','#fa233b'],['local','Minhas músicas','#3b82f6']];
+const NOME_FONTE={youtube:'YouTube',spotify:'Spotify',apple:'Apple Music',local:'Minhas músicas'};
+let nov=null,E=null,vista='',tela='fontes',passo='bemvindo',det=null,pasta='',links=[],fl={spotify:true,apple:true},primeira='',fonte='youtube',sujo=false,instalando=false,buscando=false,jaBuscou=false,achados=[],resultado=null,erroInst='';
+
+async function api(p,corpo){const r=await fetch('/api/'+p,{method:corpo?'POST':'GET',headers:{'X-Lafy-Token':T,'Content-Type':'application/json'},body:corpo?JSON.stringify(corpo):undefined});const j=await r.json();if(!r.ok)throw new Error(j.erro||'Erro');return j}
+function aviso(t,tipo){const a=$('#aviso');a.textContent=t;a.className='on '+(tipo||'');clearTimeout(aviso.h);aviso.h=setTimeout(()=>a.className='',4200)}
+function marca(v){sujo=v;$('#barra').classList.toggle('on',v&&vista==='principal'&&(tela==='fontes'||tela==='links'))}
+const tipoLink=u=>/list=/.test(u)?'Playlist':/music\.youtube\.com\/(browse|album)/.test(u)?'Álbum':/youtu\.be\/|watch\?v=|\/shorts\//.test(u)?'Vídeo':/youtube\.com|youtu\.be/.test(u)?'YouTube':'Outro';
+function fonteDe(p){if(!p)return 'youtube';if(p==='Spotify')return'spotify';if(p==='Apple Music')return'apple';if(p==='Local Music')return'local';return'youtube'}
+function rotuloPrimeira(){if(fonte==='youtube'){const l=links.find(x=>x.nome&&x.nome===primeira);return l?'YouTube: '+l.nome:'YouTube'}return NOME_FONTE[fonte]}
+
+async function carrega(forcar){
+ try{E=await api('estado')}catch(e){aviso('Não consegui falar com o programa. Ele ainda está aberto?','ruim');return}
+ $('#ver').textContent='versão '+E.versao;$('#jogo').style.display=E.jogoAberto?'inline-flex':'none';
+ if(E.instalado&&vista!=='wizard'){
+   if(vista!=='principal'||forcar){vista='principal';if(!sujo||forcar){links=E.youtube.map(x=>({...x}));fl={spotify:E.fontes.spotify,apple:E.fontes.apple};primeira=E.fontes.inicial||'';fonte=fonteDe(primeira)}}
+ }else if(!E.instalado&&vista!=='wizard'){vista='wizard';passo='bemvindo'}
+ cabecalho();desenha()}
+function cabecalho(){const inst=vista==='principal';$('#chipEmu').style.display=inst?'inline-flex':'none';if(inst&&E)$('#chipEmu').textContent=(E.emulador||'Emulador')+'  ·  '+E.pasta}
+
+/* ---------- pecas de fonte ---------- */
+function tilesHtml(modo){
+ const nYt=links.filter(l=>l.ligado).length,nMus=E&&E.instalado?E.musicas.length:0;
+ const sub={youtube:nYt?nYt+' link'+(nYt>1?'s':''):'seus links',spotify:modo==='onb'?'seu Spotify':(fl.spotify?'ligado':'desligado'),apple:modo==='onb'?'seu Apple Music':(fl.apple?'ligado':'desligado'),local:E&&E.instalado?(nMus?nMus+' música'+(nMus>1?'s':''):'pasta vazia'):'arquivos do PC'};
+ const pri=f=>({youtube:primeira&&!['Spotify','Apple Music','Local Music'].includes(primeira),spotify:primeira==='Spotify',apple:primeira==='Apple Music',local:primeira==='Local Music'})[f];
+ return '<div class="tiles">'+FONTES.map(([id,nome,cor])=>`<div class="tile ${fonte===id?'on':''} ${modo==='main'&&pri(id)?'prim':''}" data-f="${id}" style="--c:${cor}">
+  <span class="prim">toca primeiro</span>${modo==='main'&&(id==='spotify'||id==='apple')?`<label class="sw" onclick="event.stopPropagation()"><input type="checkbox" data-sw="${id}" ${fl[id]?'checked':''}><i></i></label>`:''}
+  ${ICONES[id]}<b>${nome}</b><small>${sub[id]}</small></div>`).join('')+'</div>'}
+function listaHtml(){return links.length?links.map((l,i)=>`<div class="lk ${l.ligado?'':'off'} ${primeira&&l.nome&&primeira===l.nome?'pri':''}" data-i="${i}">
+ <div class="ord"><button data-a="sobe" title="Subir">▲</button><button data-a="desce" title="Descer">▼</button></div>
+ <label class="sw"><input type="checkbox" data-a="liga" ${l.ligado?'checked':''}><i></i></label>
+ <input type="text" class="n" data-c="nome" value="${esc(l.nome)}" placeholder="Nome (opcional)"><input type="text" class="u" data-c="url" value="${esc(l.url)}">
+ <button class="estrela ${primeira&&l.nome&&primeira===l.nome?'on':''}" data-a="prim" title="Tocar primeiro">★ Tocar primeiro</button><button class="btn s r" data-a="apaga">Apagar</button></div>`).join(''):'<div class="vazio">Nenhum link ainda. Cole um acima para começar.</div>'}
+function painelYoutube(){return `<div class="painel"><h4>Links do YouTube</h4><p>Playlists, álbuns e vídeos do YouTube e do YouTube Music. Cada link vira uma fonte na rádio.</p>
+  <div class="add"><input type="text" id="nNome" placeholder="Nome (opcional)"><input type="url" id="nUrl" placeholder="Cole o link aqui"><button class="btn" id="bNome" title="Busca o nome no YouTube">Buscar nome</button><button class="btn p" id="bAdd">Adicionar</button></div>
+  <a href="#" id="bVarios" style="color:#00d3f3;font-size:14px">Colar vários links de uma vez</a>
+  <div id="varios" style="display:none;margin-top:10px"><textarea id="txtVarios" placeholder="Um link por linha. Se quiser nome: Nome=link"></textarea><p style="margin-top:8px"><button class="btn p s" id="bAddV">Adicionar todos</button></p></div>
+  <div class="lista" id="lista">${listaHtml()}</div>
+  <div class="dica">Clique em <b>★ Tocar primeiro</b> para escolher qual link toca quando você abre a rádio (o link precisa ter um nome).</div></div>`}
+function descFonte(){
+ if(fonte==='youtube')return '<div class="dica"><b>YouTube:</b> você cola os links das suas playlists, álbuns ou vídeos'+(vista==='wizard'?' na próxima tela.':' na tela <b>Links do YouTube</b>.')+'</div>';
+ if(fonte==='spotify')return '<div class="dica"><b>Spotify:</b> toca o Spotify <b>aberto no seu computador</b>, com a sua conta. Não precisa de link, senha nem Premium.</div>';
+ if(fonte==='apple')return '<div class="dica"><b>Apple Music:</b> toca o Apple Music do seu computador (aplicativo ou site), com a sua conta.</div>';
+ return '<div class="dica"><b>Minhas músicas:</b> '+(vista==='wizard'?'depois de instalar, coloque':'coloque')+' arquivos mp3, flac, wav ou ogg na pasta de músicas da rádio (veja a tela <b>Minhas músicas</b>).</div>'}
+
+/* ---------- onboarding: uma tela por vez ---------- */
+function ordem(){const p=['bemvindo','emulador','fonte'];if(fonte==='youtube')p.push('links');p.push('revisar');return p}
+const ROTULO={bemvindo:'Bem-vindo',emulador:'Emulador',fonte:'Fonte',links:'Links',revisar:'Instalar'};
+function etapasHtml(){const o=ordem(),i=o.indexOf(passo);return '<div class="etapas">'+o.map((p,k)=>`<div class="e ${k<i?'ok':k===i?'on':''}"><b>${k<i?'✓':k+1}</b><span>${ROTULO[p]}</span></div>${k<o.length-1?`<div class="l ${k<i?'ok':''}"></div>`:''}`).join('')+'</div>'}
+function navHtml(grande,texto,pode){return `<div class="nav"><button class="btn" id="bVolta" ${passo==='bemvindo'?'style="visibility:hidden"':''}>‹ Voltar</button><button class="btn p ${grande?'g':''}" id="bAvanca" ${pode===false?'disabled':''}>${texto||'Continuar ›'}</button></div>`}
+function wizardHtml(){
+ if(passo==='instalando')return `<div class="onb"><div class="cartao feito"><h2>Instalando...</h2><p class="sub">Só um instante. Não feche esta janela.</p><div class="barraProg"><i></i></div></div></div>`;
+ if(passo==='pronto')return prontoHtml();
+ let corpo='';
+ if(passo==='bemvindo')corpo=`<div class="boas"><img src="/lafy.png" alt=""><h2>Bem-vindo à Lafy Music</h2><p class="sub">A sua própria rádio dentro do jogo. Em poucos passos ela fica instalada e pronta para tocar.</p>
+   <div class="vantagens"><div><b>Escolha o que ouvir</b><span>Spotify, Apple Music, YouTube ou suas músicas.</span></div><div><b>Tudo na tela do jogo</b><span>Capa, controles e volume em tempo real.</span></div><div><b>Instala sozinha</b><span>Funciona em vários emuladores.</span></div></div>
+   ${E&&E.jogoAberto?'<div class="aviso-jogo"><b>O jogo está aberto.</b> Feche o jogo antes de instalar.</div>':'<div class="aviso-jogo" style="background:rgba(47,128,255,.08);border-color:rgba(47,128,255,.3);color:#cfe0ff">Antes de começar, <b>feche o jogo</b> se ele estiver aberto.</div>'}
+   <div class="nav" style="justify-content:center"><button class="btn p g" id="bAvanca">Começar</button></div></div>`;
+ else if(passo==='emulador'){
+  const ok=det&&det.temVise;let st='';
+  if(buscando)st='<div class="estado"><span class="gira"></span>Procurando o seu emulador no computador... (até 25 segundos)</div>';
+  else if(det&&det.varios&&det.varios.length)st=`<div class="estado av">${esc(det.aviso)}<div class="achados">${det.varios.map(p=>`<label><input type="radio" name="var" value="${esc(p)}"><span>${esc(p)}</span></label>`).join('')}</div></div>`;
+  else if(ok)st=`<div class="estado ${det.temOutroPlugin?'av':'ok'}">✔ Emulador: <b>${esc(det.emulador||'não identificado (tudo bem, o Lafy só depende do VISE)')}</b><br>✔ VISE encontrado em: ${esc(det.viseDir)}<br>${det.lafyInstalado?'● O Lafy já está instalado aqui. Continuar vai atualizar.':det.temOutroPlugin?'! Já existe um outro plugin (vise-luau.asi). Vamos guardá-lo e trocá-lo pelo Lafy.':'● Tudo certo para instalar aqui.'}</div>`;
+  else if(det&&pasta)st=`<div class="estado ruim">${esc(det.aviso||'Não encontrei o VISE nessa pasta.')}</div>`;
+  else if(achados.length>1)st=`<div class="estado av">Encontrei mais de um. Escolha o que você usa para jogar:<div class="achados">${achados.map(p=>`<label><input type="radio" name="ach" value="${esc(p)}"><span>${esc(p)}</span></label>`).join('')}</div></div>`;
+  else if(jaBuscou)st='<div class="estado av">Não achei nenhum emulador sozinho. Clique em <b>Escolher pasta...</b> e selecione a pasta do seu emulador.</div>';
+  corpo=`<h2>Onde está o seu emulador?</h2><p class="sub">É o programa que roda o jogo no seu PC: <b>ShieldSix, Larp, Vodka, Nerr, MiniXS</b> ou parecido. Escolha a <b>pasta dele</b> (pode ser a pasta principal). Não é a pasta do jogo em si.</p>
+   <div class="linhacampo"><button class="btn p" id="bProcurar">Escolher pasta...</button><button class="btn" id="bDetectar" ${buscando?'disabled':''}>Detectar sozinho</button></div>
+   <input type="text" id="pasta" value="${esc(pasta)}" placeholder="ou cole o caminho aqui, por exemplo C:\\Jogos\\Larp"><div style="margin-top:14px" id="statusPasta">${st}</div>`+navHtml(false,undefined,!!ok&&!buscando)}
+ else if(passo==='fonte')corpo=`<h2>O que você quer ouvir?</h2><p class="sub">Escolha a fonte da música. Você pode mudar quando quiser, e usar todas.</p>${tilesHtml('onb')}${descFonte()}`+navHtml()
+ else if(passo==='links')corpo=`<h2>Seus links do YouTube</h2><p class="sub">Cole os links que você quer ouvir. Se preferir, pode pular e adicionar depois.</p>${painelYoutube()}`+navHtml()
+ else if(passo==='revisar'){
+  const nLinks=links.filter(l=>l.ligado).length;
+  corpo=`<h2>Tudo pronto para instalar</h2><p class="sub">Confira o resumo. Quando estiver certo, clique em <b>Instalar</b>.</p>
+   <div class="resumo"><div><b>Emulador</b><span>${esc((det&&det.emulador)||'não identificado')}<br><small style="color:var(--mut)">${esc(det?det.viseDir:'')}</small></span></div><div><b>Toca primeiro</b><span>${esc(rotuloPrimeira())}</span></div>${fonte==='youtube'?`<div><b>Links do YouTube</b><span>${nLinks} link${nLinks===1?'':'s'}</span></div>`:''}</div>
+   <details><summary>Opções da instalação (já estão ajustadas para o melhor)</summary><div class="opts" style="margin-top:8px">
+   <label><input type="checkbox" id="oOverlay" checked><span>Ligar o overlay do VISE<small>É ele que desenha os menus da Lafy na tela do jogo.</small></span></label>
+   <label><input type="checkbox" id="oBackup" checked><span>Guardar uma cópia do plugin que você já tem<small>Para poder desinstalar e voltar ao que era.</small></span></label>
+   <label><input type="checkbox" id="oVisual" checked><span>Usar o nome, o logo e os ajustes de visual da Lafy<small>Seus links e músicas são mantidos.</small></span></label>
+   <label><input type="checkbox" id="oAtalho" checked><span>Criar um atalho na Área de Trabalho</span></label></div></details>
+   ${E&&E.jogoAberto?'<div class="aviso-jogo"><b>O jogo está aberto.</b> Feche o jogo antes de instalar.</div>':''}${erroInst?`<div class="erroinst"><b>Não consegui instalar.</b><br>${esc(erroInst)}</div>`:''}`+navHtml(true,'Instalar',true)}
+ return `<div class="onb">${etapasHtml()}<div class="cartao">${corpo}</div></div>`}
+function prontoHtml(){return `<div class="onb"><div class="cartao feito"><div class="grande">✓</div><h2>Tudo pronto!</h2><p class="sub">A Lafy Music foi instalada${det&&det.emulador?' no '+esc(det.emulador):''}.</p>
+ <div class="passos3"><div><i>1</i><span>Abra o <b>jogo</b> normalmente.</span></div><div><i>2</i><span>Entre num <b>carro</b> e <b>segure o direcional esquerdo ←</b> para abrir a roda do rádio.</span></div><div><i>3</i><span>Escolha a estação <b>Lafy Music</b>. Para trocar de fonte, segure ← e aperte <b>X</b>.</span></div></div>
+ ${resultado&&resultado.length?'<div class="logfeito">'+resultado.map(l=>`<div>${esc(l)}</div>`).join('')+'</div>':''}
+ <div class="nav" style="justify-content:center;gap:14px"><button class="btn p g" id="bAbrirApp">Abrir a Lafy Music</button><button class="btn" id="bSair2">Fechar</button></div></div></div>`}
+
+/* ---------- app: menu lateral + uma tela por vez ---------- */
+function ladoHtml(){return '<nav class="lado">'+MENU.map(([id,nome,ic])=>`<button data-tela="${id}" class="${tela===id?'on':''}"><svg viewBox="0 0 24 24">${ic}</svg>${nome}${id==='novidades'?'<span class="dot" id="dot"></span>':''}</button>`).join('<!---->')
+ .replace('<button data-tela="novidades"','<div class="div"></div><button data-tela="novidades"')+'</nav>'}
+function telaFontes(){return `<h2>O que você quer ouvir?</h2><p class="sub">Escolha a fonte da música. Clique no ícone para ver e ajustar.</p>${tilesHtml('main')}${descFonte()}
+ ${fonte==='spotify'||fonte==='apple'||fonte==='local'?`<p style="margin-top:12px"><button class="btn p s" data-prim="${fonte==='spotify'?'Spotify':fonte==='apple'?'Apple Music':'Local Music'}">★ Tocar primeiro</button></p>`:`<p style="margin-top:12px"><button class="btn p s" data-vai="links">Gerenciar links do YouTube ›</button></p>`}
+ <div class="dica" style="margin-top:16px"><b>Dentro do jogo:</b> com a roda do rádio aberta, <b>segure ←</b> e aperte <b>X</b> (ou <b>Page Down</b> no teclado) para passar de uma fonte para a próxima.</div>`}
+function telaMusicas(){const n=E.musicas.length;return `<h2>Minhas músicas</h2><p class="sub">Arquivos mp3, flac, wav, ogg e outros que ficam na pasta de músicas da rádio.</p>
+ <div class="painel"><p style="margin-bottom:12px"><button class="btn p s" id="bAbrirMus">Abrir a pasta de músicas</button> <button class="btn s" data-prim="Local Music">★ Tocar primeiro</button></p>
+ ${n?'<div class="musicas">'+E.musicas.map(m=>`<div><b style="font-weight:500">${esc(m.nome)}</b><span>${m.mb} MB</span></div>`).join('')+'</div>':'<div class="vazio">A pasta de músicas está vazia. Coloque arquivos nela e eles aparecem aqui.</div>'}</div>`}
+function telaNovidades(){const itens=(nov&&nov.itens)||[];const L=nov&&nov.launcher&&nov.launcher.disponivel&&/^https:\/\//.test(nov.launcher.link||'')?nov.launcher:null;
+ const hero=L?`<div class="heroNov"><div class="sh">${SH}</div><span class="tagc">NOVO</span><h1>${esc(L.titulo||'Shield Six')}</h1>
+  <p>${esc(L.texto||'')}</p><a class="btn p g btnLaunch" href="${esc(L.link)}" target="_blank" rel="noopener">${esc(L.botao||'Baixar o launcher')}</a></div>`
+ :`<div class="heroNov"><div class="sh">${SH}</div><span class="tagc">EM BREVE</span><h1>Shield Six</h1>
+  <p>Em breve vamos lançar um <b>launcher próprio</b>, com as <b>melhores atualizações</b> e <b>Build + Port novos</b>. Fique atento: <b>aqui mesmo, no Lafy Music, você vai ser avisado</b> assim que sair.</p>
+  <div class="listaNov"><div><b>Launcher próprio</b><span>Tudo num lugar só, feito para o jogo.</span></div><div><b>As melhores atualizações</b><span>Novidades chegando com mais frequência.</span></div>
+   <div><b>Build + Port novos</b><span>Versões novas para rodar melhor no seu PC.</span></div><div><b>Lafy Music dentro dele</b><span>A rádio integrada ao launcher.</span></div></div>
+  <span class="btn p g btnLaunch off" aria-disabled="true">Baixar o launcher</span><span class="notaLaunch">Ainda não disponível. Quando o launcher sair, este botão libera aqui mesmo.</span></div>`;
+ return hero+`
+ ${itens.length?'<h3 style="margin:6px 0 10px">Avisos</h3>'+itens.map(i=>`<div class="itemNov"><small>${esc(i.data||'')}</small><h4>${esc(i.titulo)}</h4><p>${esc(i.texto)}</p>${i.link&&/^https:\/\//.test(i.link)?`<p style="margin-top:8px"><a href="${esc(i.link)}" target="_blank" rel="noopener" style="color:#00d3f3">Saiba mais</a></p>`:''}</div>`).join(''):''}`}
+function telaAjustes(){const a=E.ajustes;return `<h2>Ajustes</h2><p class="sub">Instalado em <b>${esc(E.pasta)}</b>. Valem na próxima vez que você abrir o jogo.</p>
+ <div class="bloco"><div class="campo"><label>Nome da estação na roda do rádio</label><input type="text" id="aEst" value="${esc(a.estacao)}"></div>
+ <div class="campo"><label>Volume inicial: <span id="aVolT">${a.volume}%</span></label><input type="range" id="aVol" min="0" max="100" value="${a.volume}" style="width:100%"></div>
+ <div class="campo"><label style="display:flex;align-items:center;gap:12px">Tocar em ordem aleatória <label class="sw"><input type="checkbox" id="aAle" ${a.aleatorio?'checked':''}><i></i></label></label></div>
+ <div class="campo"><label style="display:flex;align-items:center;gap:12px">Receber avisos de novidades <label class="sw"><input type="checkbox" id="aAvisos" ${!nov||nov.ligado!==false?'checked':''}><i></i></label></label><small style="color:var(--mut)">O Lafy olha uma lista pública no GitHub para te avisar de lançamentos. Nada seu é enviado.</small></div>
+ <p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn p" id="cSalva">Salvar ajustes</button><button class="btn" id="cPasta">Abrir a pasta da rádio</button></p></div>
+ <div class="bloco"><h4 style="margin-bottom:10px">Instalação</h4><p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="cOutro">Instalar em outro emulador</button><button class="btn" id="cAtual">Atualizar esta instalação</button><button class="btn r" id="cDes">Desinstalar</button></p></div>`}
+/* ---------- atalhos ---------- */
+const ACOES=[['key_toggle','Ligar e desligar a rádio'],['key_pause','Tocar e pausar'],['key_next_track','Próxima música'],['key_prev_track','Música anterior'],['key_vol_up','Aumentar volume'],['key_vol_down','Diminuir volume'],['key_next_source','Próxima fonte'],['key_prev_source','Fonte anterior'],['key_shuffle','Embaralhar']];
+const NOMES={8:'Backspace',9:'Tab',13:'Enter',19:'Pause',20:'Caps Lock',32:'Espaço',33:'Page Up',34:'Page Down',35:'End',36:'Home',37:'←',38:'↑',39:'→',40:'↓',45:'Insert',46:'Delete',106:'Num *',107:'Num +',109:'Num -',110:'Num ,',111:'Num /',145:'Scroll Lock',186:'Ç',187:'=',188:',',189:'-',190:'.',191:';',192:"'",219:'´',220:']',221:'[',222:'~',226:'\\'};
+const DO_JOGO=[87,65,83,68,81,69,82,70,67,86,71,72,88,73,74,75,76,32,13,8,9,16,17,18,20,27,37,38,39,40];
+const nomeTecla=v=>{if(!v)return 'Nenhuma';if(!/^0x/i.test(v))return ({PAUSE:'Pause',END:'End',HOME:'Home',PGUP:'Page Up',PGDN:'Page Down'})[v]||v;const c=parseInt(v,16);if(NOMES[c])return NOMES[c];if(c>=48&&c<=57||c>=65&&c<=90)return String.fromCharCode(c);if(c>=96&&c<=105)return 'Num '+(c-96);if(c>=112&&c<=135)return 'F'+(c-111);return 'Tecla '+v};
+function telaAtalhos(){const t=E.atalhos||{};return `<h2>Atalhos do teclado</h2><p class="sub">Clique em <b>Mudar</b> e aperte a tecla que quiser. Teclas que o jogo usa não são aceitas. <b>Esc</b> cancela. Vale na próxima vez que abrir o jogo.</p>
+ <div class="bloco">${ACOES.map(([k,n])=>`<div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--linha)"><span style="flex:1">${n}</span><b style="min-width:110px;text-align:center">${esc(nomeTecla(t[k]))}</b><button class="btn s" data-tecla="${k}">Mudar</button><button class="btn s" data-limpa="${k}">Tirar</button></div>`).join('')}
+ <div class="campo" style="margin-top:14px"><label style="display:flex;align-items:center;gap:12px">Atalhos extras no numpad <label class="sw"><input type="checkbox" id="aNum" ${t.numpad!==false?'checked':''}><i></i></label></label><small style="color:var(--mut)">4/6 música, 5 pausa, 2/8 volume, 7/9 fonte, * embaralhar, 1/3 voltar e avançar.</small></div>
+ <p><button class="btn" id="bPadrao">Voltar ao padrão</button></p></div>`}
+let ouvindo=null;
+function paraDeOuvir(){if(ouvindo){document.removeEventListener('keydown',ouvindo,true);ouvindo=null}}
+function ligaAtalhos(){const salva=async c=>{try{E=await api('atalhos',c);desenha();aviso('Atalho salvo.','ok')}catch(e){aviso(e.message,'ruim')}};
+ document.querySelectorAll('[data-limpa]').forEach(b=>b.onclick=()=>{paraDeOuvir();salva({nome:b.dataset.limpa,valor:''})});
+ document.querySelectorAll('[data-tecla]').forEach(b=>b.onclick=()=>{paraDeOuvir();b.textContent='Aperte uma tecla';b.blur();ouvindo=ev=>{ev.preventDefault();ev.stopPropagation();const c=ev.keyCode;if(c===27){paraDeOuvir();desenha();return}if(DO_JOGO.includes(c)){aviso('Essa tecla é usada no jogo. Escolha outra.','ruim');return}paraDeOuvir();salva({nome:b.dataset.tecla,valor:'0x'+c.toString(16).toUpperCase().padStart(2,'0')})};document.addEventListener('keydown',ouvindo,true)});
+ const n=document.querySelector('#aNum');if(n)n.onchange=()=>salva({numpad:n.checked});
+ const p=document.querySelector('#bPadrao');if(p)p.onclick=()=>{paraDeOuvir();salva({padrao:true})}}
+function principalHtml(){
+ let c='';if(tela==='fontes')c=telaFontes();else if(tela==='links')c=`<h2>Links do YouTube</h2><p class="sub">Adicione, edite, desligue, mude a ordem e apague. Os links valem na hora, mesmo com o jogo aberto.</p>${painelYoutube()}`;
+ else if(tela==='musicas')c=telaMusicas();else if(tela==='atalhos')c=telaAtalhos();else if(tela==='novidades')c=telaNovidades();else c=telaAjustes();
+ return `<div class="app">${ladoHtml()}<section class="conteudo">${bannerHtml()}${c}</section></div>`}
+function bannerHtml(){let h='';const at=nov&&nov.atualizacao;
+ if(at)h+=`<div class="banner"><div><b>Nova versão ${esc(at.versao)} do Lafy Music</b><span>${esc(at.notas||'Baixa e troca sozinho, sem você procurar nada.')}</span></div><button class="btn p s" id="bAtualiza">Atualizar agora</button></div>`;
+ if(E&&E.pluginDesatualizado&&!at)h+=`<div class="banner"><div><b>O jogo ainda está com a versão antiga</b><span>Leve a versão nova para o jogo. Feche o jogo antes de continuar.</span></div><button class="btn p s" id="bPlugin">Atualizar no jogo</button></div>`;
+ return h}
+function atualizaDot(){const d=$('#dot');if(d)d.style.display=window.__novas?'inline-block':'none'}
+async function carregaNov(){try{nov=await api('novidades')}catch(e){nov={itens:[]}}const vistos=JSON.parse(localStorage.getItem('lafy_vistos')||'[]');const ids=['shieldsix-em-breve'].concat(nov&&nov.launcher&&nov.launcher.disponivel?['launcher-'+(nov.launcher.id||'1')]:[]).concat(nov&&nov.atualizacao?['atualizacao-'+nov.atualizacao.versao]:[]).concat(((nov&&nov.itens)||[]).map(i=>i.id));window.__idsNov=ids;window.__novas=ids.some(i=>!vistos.includes(i));atualizaDot();if(vista==='principal'&&!sujo&&!instalando&&tela!=='ajustes')desenha()}
+function vaiTela(t){tela=t;if(t==='novidades'){localStorage.setItem('lafy_vistos',JSON.stringify(window.__idsNov||['shieldsix-em-breve']));window.__novas=false}marca(sujo);desenha();window.scrollTo(0,0)}
+
+function desenha(){const r=$('#raiz');r.innerHTML=vista==='wizard'?wizardHtml():vista==='principal'?principalHtml():'';ligaEventos();atualizaDot();marca(sujo)}
+
+/* ---------- eventos ---------- */
+function ligaEventos(){
+ const q=s=>document.querySelector(s);
+ document.querySelectorAll('[data-tela]').forEach(b=>b.onclick=()=>vaiTela(b.dataset.tela));
+ paraDeOuvir(); if(vista==='principal'&&tela==='atalhos')ligaAtalhos();
+ document.querySelectorAll('[data-vai]').forEach(b=>b.onclick=()=>vaiTela(b.dataset.vai));
+ if(q('#bAtualiza'))q('#bAtualiza').onclick=async e=>{e.target.disabled=true;e.target.textContent='Baixando...';try{await api('atualizar',{});document.body.innerHTML='<div style="display:grid;place-items:center;height:100vh;color:#ededeb;font:18px Segoe UI,sans-serif;text-align:center;padding:30px">Atualizando o Lafy Music...<br>O programa vai fechar e abrir de novo sozinho.</div>'}catch(x){e.target.disabled=false;e.target.textContent='Atualizar agora';aviso(x.message,'ruim')}};
+ if(q('#bPlugin'))q('#bPlugin').onclick=async()=>{vista='wizard';pasta=E.viseDir;await detecta();passo=det&&det.temVise?'revisar':'emulador';fonte=fonteDe(primeira);cabecalho();desenha()};
+ document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{fonte=t.dataset.f;
+   if(vista==='wizard'){primeira=fonte==='spotify'?'Spotify':fonte==='apple'?'Apple Music':fonte==='local'?'Local Music':'';desenha();return}
+   if(fonte==='spotify'||fonte==='apple'){fl[fonte]=true;primeira=fonte==='spotify'?'Spotify':'Apple Music';marca(true)}desenha()});
+ document.querySelectorAll('[data-sw]').forEach(c=>c.onchange=()=>{fl[c.dataset.sw]=c.checked;marca(true);desenha()});
+ document.querySelectorAll('[data-prim]').forEach(b=>b.onclick=()=>{primeira=b.dataset.prim;fonte=fonteDe(primeira);marca(true);desenha()});
+ if(q('#bAdd')){q('#bAdd').onclick=()=>adicionar(q('#nNome').value,q('#nUrl').value);q('#nUrl').onkeydown=e=>{if(e.key==='Enter')q('#bAdd').click()};
+  q('#bVarios').onclick=e=>{e.preventDefault();const v=q('#varios');v.style.display=v.style.display==='none'?'block':'none'};
+  q('#bAddV').onclick=()=>{let n=0;q('#txtVarios').value.split(/\r?\n/).forEach(l=>{l=l.trim();if(!l||l.startsWith('#'))return;let nm='',u=l;const m=l.match(/^([^=]+?)\s*=\s*(https?:\/\/.+)$/);if(m&&!/:\/\//.test(m[1])){nm=m[1];u=m[2]}if(adicionar(nm,u,true))n++});if(n){marca(true);desenha();aviso(n+' link(s) adicionado(s).','ok')}};
+  q('#bNome').onclick=async()=>{const u=q('#nUrl').value.trim();if(!u)return aviso('Cole o link primeiro.','ruim');q('#bNome').disabled=true;try{const r=await api('nome?url='+encodeURIComponent(u));if(r.nome)q('#nNome').value=r.nome;else aviso(r.aviso||'Não achei o nome.','ruim')}catch(e){aviso(e.message,'ruim')}q('#bNome').disabled=false}}
+ if(q('#bAbrirMus'))q('#bAbrirMus').onclick=()=>api('abrir-pasta',{musicas:true}).catch(e=>aviso(e.message,'ruim'));
+ if(vista==='wizard'){
+  const o=ordem(),i=o.indexOf(passo);
+  if(q('#bVolta'))q('#bVolta').onclick=()=>{passo=o[Math.max(0,i-1)];desenha()};
+  if(q('#bAvanca'))q('#bAvanca').onclick=()=>{if(passo==='revisar')instala();else{passo=o[i+1];desenha();if(passo==='emulador')entraEmulador()}};
+  if(passo==='emulador'){
+   q('#pasta').oninput=e=>{pasta=e.target.value;clearTimeout(ligaEventos.h);ligaEventos.h=setTimeout(async()=>{await detecta();atualizaPasso()},500)};
+   q('#bProcurar').onclick=async()=>{try{const r=await api('escolher-pasta');if(r.pasta){pasta=r.pasta;await detecta();desenha()}}catch(e){aviso(e.message,'ruim')}};
+   q('#bDetectar').onclick=()=>procura();
+   document.querySelectorAll('input[name=var],input[name=ach]').forEach(x=>x.onchange=async()=>{pasta=x.value;achados=[];await detecta();desenha()})}
+  if(passo==='pronto'){q('#bAbrirApp').onclick=async()=>{vista='principal';tela='fontes';await carrega(true)};q('#bSair2').onclick=sair}}
+ if(vista==='principal'&&tela==='ajustes'){
+  q('#aVol').oninput=e=>q('#aVolT').textContent=e.target.value+'%';
+  q('#aAvisos').onchange=async e=>{try{await api('avisos',{ligado:e.target.checked});await carregaNov();aviso(e.target.checked?'Avisos ligados.':'Avisos desligados.','ok')}catch(x){aviso(x.message,'ruim')}};
+  q('#cSalva').onclick=async()=>{try{E=await api('ajustes',{estacao:q('#aEst').value,volume:+q('#aVol').value,aleatorio:q('#aAle').checked});aviso('Ajustes salvos. Valem na próxima vez que abrir o jogo.','ok')}catch(e){aviso(e.message,'ruim')}};
+  q('#cPasta').onclick=()=>api('abrir-pasta',{musicas:false});
+  q('#cOutro').onclick=()=>{vista='wizard';passo='emulador';pasta='';det=null;achados=[];jaBuscou=false;fonte=fonteDe(primeira);cabecalho();desenha();entraEmulador()};
+  q('#cAtual').onclick=async()=>{vista='wizard';pasta=E.viseDir;await detecta();passo=det&&det.temVise?'revisar':'emulador';fonte=fonteDe(primeira);cabecalho();desenha()};
+  q('#cDes').onclick=async()=>{if(!confirm('Remover a Lafy Music desta instalação?\n\nSuas músicas e configurações são mantidas.'))return;try{const r=await api('desinstalar',{});aviso(r.log.join(' '),'ok');vista='wizard';passo='bemvindo';await carrega(true)}catch(e){aviso(e.message,'ruim')}}}}
+function atualizaPasso(){const keep=$('#pasta');const v=keep?keep.value:'';const f=document.activeElement&&document.activeElement.id;desenha();const p=$('#pasta');if(p&&f==='pasta'){p.focus();p.setSelectionRange(v.length,v.length)}}
+document.addEventListener('input',e=>{const row=e.target.closest('.lk');if(!row)return;const i=+row.dataset.i;if(e.target.dataset.c){const antes=links[i].nome;links[i][e.target.dataset.c]=e.target.value;if(e.target.dataset.c==='nome'&&primeira===antes&&antes)primeira=e.target.value}
+ if(e.target.dataset.a==='liga'){links[i].ligado=e.target.checked;row.classList.toggle('off',!e.target.checked)}marca(true)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const row=b.closest('.lk');if(!row)return;const i=+row.dataset.i,a=b.dataset.a;
+ if(a==='apaga'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Confirmar?';setTimeout(()=>{if(b.isConnected){b.dataset.c='';b.textContent='Apagar'}},2500);return}if(primeira===links[i].nome)primeira='';links.splice(i,1)}
+ else if(a==='sobe'&&i>0)[links[i-1],links[i]]=[links[i],links[i-1]];else if(a==='desce'&&i<links.length-1)[links[i+1],links[i]]=[links[i],links[i+1]];
+ else if(a==='prim'){if(!links[i].nome.trim()){aviso('Dê um nome a este link primeiro, para poder escolhê-lo.','ruim');row.querySelector('.n').focus();return}primeira=links[i].nome.trim()}else return;
+ marca(true);desenha()});
+function adicionar(nome,url,mudo){url=(url||'').trim();if(!/^https?:\/\//i.test(url)){if(!mudo)aviso('O link precisa começar com http:// ou https://','ruim');return false}
+ if(links.some(l=>l.url===url)){if(!mudo)aviso('Esse link já está na lista.','ruim');return false}links.push({nome:(nome||'').trim(),url,ligado:true,tipo:tipoLink(url)});if(!mudo){marca(true);desenha()}return true}
+
+/* ---------- instalador ---------- */
+async function detecta(){if(!pasta.trim()){det=null;return}try{det=await api('detectar',{pasta})}catch(e){det=null}}
+async function procura(){buscando=true;jaBuscou=true;det=null;achados=[];desenha();
+ try{const r=await api('procurar');buscando=false;achados=r.achados;if(achados.length===1){pasta=achados[0];achados=[];await detecta()}}catch(e){buscando=false;aviso(e.message,'ruim')}desenha()}
+function entraEmulador(){if(!det&&!jaBuscou&&!pasta&&!new URLSearchParams(location.search).has('semauto'))procura()}
+async function instala(){if(instalando||!det||!det.temVise)return;instalando=true;erroInst='';
+ const op={overlay:$('#oOverlay')?$('#oOverlay').checked:true,backup:$('#oBackup')?$('#oBackup').checked:true,visual:$('#oVisual')?$('#oVisual').checked:true,atalho:$('#oAtalho')?$('#oAtalho').checked:true};
+ passo='instalando';desenha();
+ try{const r=await api('instalar',{pasta,...op,spotify:fl.spotify,apple:fl.apple,inicial:primeira,links});
+  instalando=false;resultado=r.log;E=r;links=E.youtube.map(x=>({...x}));fl={spotify:E.fontes.spotify,apple:E.fontes.apple};primeira=E.fontes.inicial||'';sujo=false;passo='pronto';desenha()}
+ catch(e){instalando=false;erroInst=e.message;passo='revisar';desenha()}}
+
+/* ---------- salvar ---------- */
+$('#salva').onclick=async()=>{try{E=await api('youtube',{itens:links});E=await api('fontes',{spotify:fl.spotify,apple:fl.apple,inicial:primeira});marca(false);links=E.youtube.map(x=>({...x}));desenha();aviso(E.jogoAberto?'Salvo. Os links valem na hora; as fontes valem na próxima vez que abrir o jogo.':'Salvo.','ok')}catch(e){aviso(e.message,'ruim')}};
+$('#descarta').onclick=()=>{marca(false);carrega(true)};
+async function sair(){if(sujo&&!confirm('Há alterações não salvas. Fechar mesmo assim?'))return;try{await api('sair',{})}catch(e){}document.body.innerHTML='<div style="padding:90px;text-align:center;color:#9ea3b5">Lafy Music fechado. Pode fechar esta janela.</div>';setTimeout(()=>window.close(),300)}
+$('#bSair').onclick=sair;
+window.addEventListener('beforeunload',e=>{if(sujo){e.preventDefault();e.returnValue=''}});
+carrega();carregaNov();setInterval(()=>{if(!sujo&&!instalando&&vista==='principal'&&tela!=='ajustes'&&tela!=='atalhos'&&document.visibilityState==='visible')carrega()},9000);
+</script></body></html>

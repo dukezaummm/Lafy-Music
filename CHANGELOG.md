@@ -1,0 +1,18 @@
+# Changelog
+
+## 1.3.3
+- Organização interna dos arquivos; músicas, links e ajustes são levados automaticamente.
+
+## 1.3.2
+- Novo endereço do projeto.
+
+## 1.3.1
+- Funciona no ShieldSix.
+- Tela para escolher as teclas de atalho; as letras não vêm mais ligadas.
+- O programa reconhece quando a Lafy já está instalada.
+
+## 1.3.0
+- Atalhos no teclado e atualização pelo botão "Atualizar agora".
+
+## 1.2.x e anteriores
+- Instalador guiado, fontes de música, links do YouTube e interface na tela do jogo.
