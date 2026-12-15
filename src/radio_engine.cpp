@@ -1038,6 +1038,8 @@ void RadioEngine::worker()
     unsigned spot_song = 0;
     int spot_media = 0;
     Leveler lev;
+    bool spot_live = false;               // the radio really is on in the game (Spotify is only steered then)
+    ULONGLONG spot_idle_at = 0;           // since when it has not been
     bool lev_known = true;                // the playing song's gain is known (or it isn't leveled)
     unsigned long long lev_poll = 0;
     while (!quit_) {
@@ -1047,9 +1049,30 @@ void RadioEngine::worker()
         const int cur_st = station_.load();
         const bool spot = is_spotify(cur_st);
         const int media = spot ? stations_[cur_st].media : 0;
-        spotify_set_active(media);
+        // Spotify / Apple Music are only touched (turned down, paused, started) while the radio really is on in
+        // the game. Opening the game with Spotify as the last source, or walking away from the car, must not mute
+        // the player you use on your own: it keeps its own volume until the radio plays.
+        {
+            const ULONGLONG t = GetTickCount64();
+            if (playing_ && t - hb_ms_.load() <= 1500) { spot_live = true; spot_idle_at = 0; }
+            else if (spot_live) {
+                if (!spot_idle_at) spot_idle_at = t;
+                else if (t - spot_idle_at > 2000) spot_live = false;   // a short gap isn't "off"
+            }
+        }
+        const bool steer = spot && spot_live;
+        spotify_set_active(steer ? media : 0);
         if (media != spot_media) { spot_media = media; spot_song = 0; }   // coming back shows its song again
         if (!spot) { spotcap_set(false, 0.0f); game_feed_set_live(false); }
+        if (spot && !steer) {
+            // Radio off: leave the player alone (the controller gives its volume back once it was steered).
+            spotcap_set(false, 0.0f); game_feed_set_live(false);
+            spotify_set_playing(false);
+            if (src) { remember(); src.reset(); out.flush(); src_gen = -1; src_station = -1; }
+            if (was_playing) { out.pause(); was_playing = false; }
+            Sleep(50);
+            continue;
+        }
         if (spot) {
             if (src) { remember(); src.reset(); out.flush(); src_gen = -1; src_station = -1; }
             if (was_playing) { out.pause(); was_playing = false; }

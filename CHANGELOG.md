@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5
+- O Lafy não mexe mais no Spotify enquanto o rádio não está tocando no jogo. Antes, ao abrir o jogo com o Spotify como última fonte, ele abaixava o volume e pausava a música mesmo com o rádio desligado.
+- Quando você sai do carro ou desliga o rádio, o Spotify volta ao volume normal.
+
 ## 1.3.4
 - O instalador reconhece melhor o ShieldSix: aceita a pasta dele, a `game` ou uma pasta acima, instalado onde for.
 - Quando não acha o ShieldSix, o aviso diz qual pasta escolher.

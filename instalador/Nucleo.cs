@@ -37,7 +37,7 @@ namespace LafyMusic
 
     public static class Nucleo
     {
-        public const string Versao = "1.3.4";
+        public const string Versao = "1.3.5";
 
         static readonly Dictionary<string, string> Exes = new Dictionary<string, string> {
             {"larp.exe","Larp"}, {"larpcity.exe","LarpCity"}, {"larpslop.exe","LARPSLOP"}, {"vesper.exe","Vesper"},
