@@ -1,6 +1,12 @@
 {
   "itens": [
     {
+      "id": "lafy-1-3-5",
+      "data": "15/12/2026",
+      "titulo": "Lafy Music 1.3.5",
+      "texto": "O Lafy não mexe mais no volume do Spotify enquanto o rádio não está tocando no jogo."
+    },
+    {
       "id": "lafy-1-3-4",
       "data": "13/12/2026",
       "titulo": "Lafy Music 1.3.4",
@@ -8,9 +14,9 @@
     }
   ],
   "atualizacao": {
-    "versao": "1.3.4",
-    "url": "https://github.com/dukezaummm/Lafy-Music/releases/download/v1.3.4/Lafy-Music.exe",
-    "sha256": "ed8aab2b2e14b8ccb9a25303920c268f76f7a9ab37e8460dbba1545f0249964e",
-    "notas": "O instalador reconhece melhor o ShieldSix."
+    "versao": "1.3.5",
+    "url": "https://github.com/dukezaummm/Lafy-Music/releases/download/v1.3.5/Lafy-Music.exe",
+    "sha256": "d3501cd92a2a31b81ecda1a6466d634e19620bcd46fb15a974a245ae3841a007",
+    "notas": "O Lafy não mexe mais no Spotify com o rádio desligado."
   }
 }
